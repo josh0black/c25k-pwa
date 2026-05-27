@@ -228,6 +228,27 @@ const audioEl = new Audio();
 audioEl.preload = "auto";
 audioEl.volume = 1.0;
 
+// Silent-loop backstop — holds Chrome's "active media" focus through screen-lock
+// so cue playback doesn't have to re-acquire audio focus each fire (which Android
+// Chrome silently denies once the screen is off). The loop runs continuously
+// for the duration of an active workout; cues play OVER it via a separate element.
+// Inaudible at the source (anullsrc-generated MP3) so it doesn't bleed into the mix.
+const silentEl = new Audio("audio/silent-30s.mp3");
+silentEl.preload = "auto";
+silentEl.loop = true;
+silentEl.volume = 0.01; // not zero — some Chrome builds suspend muted audio
+function startSilentLoop() {
+  try {
+    if (silentEl.paused) {
+      const p = silentEl.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    }
+  } catch (e) {}
+}
+function stopSilentLoop() {
+  try { silentEl.pause(); silentEl.currentTime = 0; } catch (e) {}
+}
+
 // Media Session — tells Chrome "this is active media," helps it stay alive
 // through screen-lock and shows controls on the lock screen.
 function setMediaSession(action, segLabel) {
@@ -371,6 +392,9 @@ function start() {
   // Unlock audio inside user gesture — Android Chrome blocks audio.play()
   // unless first triggered from a user action. The first cue fires from
   // advanceSegment() below, which IS still inside this synchronous click chain.
+  // Start the silent-loop NOW (also inside user gesture) so it has audio focus
+  // before the screen ever locks.
+  startSilentLoop();
   acquireWakeLock();
   els.btnPrimary.textContent = "Pause";
   els.btnSecondary.disabled = false;
@@ -417,6 +441,7 @@ function stop() {
   if (state.tickHandle) { clearInterval(state.tickHandle); state.tickHandle = null; }
   releaseWakeLock();
   try { audioEl.pause(); } catch (e) {}
+  stopSilentLoop();
   if ("mediaSession" in navigator) {
     try { navigator.mediaSession.playbackState = "none"; } catch (e) {}
   }

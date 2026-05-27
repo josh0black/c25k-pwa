@@ -1,5 +1,5 @@
 // c25k-pwa service worker — cache-first, offline-after-first-load.
-const CACHE = "c25k-v2";
+const CACHE = "c25k-v3";
 const ASSETS = [
   "./",
   "./index.html",
@@ -26,7 +26,9 @@ const ASSETS = [
   "./audio/10-cooldown.mp3",
   "./audio/11-done.mp3",
   "./audio/12-paused.mp3",
-  "./audio/13-resumed.mp3"
+  "./audio/13-resumed.mp3",
+  // Silent backstop — holds audio focus through screen-lock
+  "./audio/silent-30s.mp3"
 ];
 
 self.addEventListener("install", (event) => {
