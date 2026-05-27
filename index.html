@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0d12" />
+<title>Couch to 5K — Run</title>
+<link rel="manifest" href="manifest.json" />
+<style>
+  :root {
+    --bg: #0b0d12;
+    --fg: #f4f6fa;
+    --muted: #8a93a4;
+    --accent-run: #22c55e;
+    --accent-walk: #38bdf8;
+    --accent-warm: #f59e0b;
+    --accent-cool: #a78bfa;
+    --card: #161922;
+    --border: #2a2f3d;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100dvh; }
+  body { display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header { padding: 16px 20px 8px; }
+  header h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; }
+  header p { font-size: 14px; margin: 0; color: var(--muted); }
+  main { flex: 1; display: flex; flex-direction: column; padding: 20px; gap: 20px; }
+  .phase-card {
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: 20px;
+    padding: 28px 20px;
+    text-align: center;
+    transition: border-color 0.3s ease, background 0.3s ease;
+  }
+  .phase-card.run { border-color: var(--accent-run); }
+  .phase-card.walk { border-color: var(--accent-walk); }
+  .phase-card.warmup { border-color: var(--accent-warm); }
+  .phase-card.cooldown { border-color: var(--accent-cool); }
+  .phase-card.idle { border-color: var(--border); }
+  .phase-label { font-size: 14px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); margin-bottom: 8px; }
+  .phase-action { font-size: 56px; font-weight: 800; line-height: 1; margin: 0 0 8px; }
+  .phase-action.run { color: var(--accent-run); }
+  .phase-action.walk { color: var(--accent-walk); }
+  .phase-action.warmup { color: var(--accent-warm); }
+  .phase-action.cooldown { color: var(--accent-cool); }
+  .countdown { font-size: 96px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; margin: 8px 0; letter-spacing: -2px; }
+  .progress {
+    height: 8px;
+    background: var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 16px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent-run);
+    transition: width 0.5s linear, background 0.3s ease;
+    border-radius: 999px;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .stat-label { font-size: 12px; color: var(--muted); margin: 0 0 4px; text-transform: uppercase; letter-spacing: 1px; }
+  .stat-value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .controls {
+    display: flex;
+    gap: 12px;
+    padding: 20px;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+  button {
+    flex: 1;
+    background: var(--accent-run);
+    color: var(--bg);
+    border: none;
+    border-radius: 16px;
+    padding: 18px;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    transition: opacity 0.2s ease, transform 0.1s ease;
+  }
+  button:active { transform: scale(0.98); }
+  button.secondary { background: var(--card); color: var(--fg); border: 1px solid var(--border); }
+  button.danger { background: var(--danger); color: var(--fg); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .next-phase { font-size: 13px; color: var(--muted); margin-top: 16px; }
+  .next-phase strong { color: var(--fg); }
+  .interval-counter { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .completed-card {
+    background: linear-gradient(135deg, #22c55e22, #38bdf822);
+    border-color: var(--accent-run);
+  }
+  @media (min-width: 600px) {
+    main { max-width: 480px; margin: 0 auto; width: 100%; }
+    .controls { max-width: 480px; margin: 0 auto; width: 100%; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Couch to 5K</h1>
+    <p id="routine-name">5 min walk → 8 × (1 min run / 2 min walk) → 5 min cool</p>
+  </header>
+
+  <main>
+    <section class="phase-card idle" id="phase-card">
+      <div class="phase-label" id="phase-label">Ready</div>
+      <h2 class="phase-action" id="phase-action">PRESS START</h2>
+      <div class="countdown" id="countdown">29:00</div>
+      <div class="progress"><div class="progress-fill" id="progress-fill" style="width:0%;background:var(--muted)"></div></div>
+      <div class="next-phase" id="next-phase">Total: ~29 min · 8 intervals</div>
+      <div class="interval-counter" id="interval-counter"></div>
+    </section>
+
+    <section class="stats">
+      <div class="stat">
+        <p class="stat-label">Elapsed</p>
+        <div class="stat-value" id="stat-elapsed">0:00</div>
+      </div>
+      <div class="stat">
+        <p class="stat-label">Remaining</p>
+        <div class="stat-value" id="stat-remaining">29:00</div>
+      </div>
+    </section>
+  </main>
+
+  <div class="controls">
+    <button id="btn-primary">Start</button>
+    <button id="btn-secondary" class="secondary" disabled>Skip</button>
+  </div>
+
+<script>
+"use strict";
+
+// ── Routine spec ───────────────────────────────────────────────────────
+// Per Josh's couch-to-5k: 5 min warmup walk → 8 × (1 min run + 2 min walk) → 5 min cooldown walk
+function buildRoutine() {
+  const segs = [];
+  segs.push({ kind: "warmup", durationSec: 5 * 60, label: "WALK", sublabel: "Warmup" });
+  for (let i = 1; i <= 8; i++) {
+    segs.push({ kind: "run", durationSec: 1 * 60, label: "RUN", sublabel: `Interval ${i} of 8`, interval: i });
+    segs.push({ kind: "walk", durationSec: 2 * 60, label: "WALK", sublabel: `Recover ${i} of 8`, interval: i });
+  }
+  segs.push({ kind: "cooldown", durationSec: 5 * 60, label: "WALK", sublabel: "Cooldown" });
+  return segs;
+}
+
+// ── State ──────────────────────────────────────────────────────────────
+const state = {
+  routine: buildRoutine(),
+  segIndex: -1,        // -1 = not started
+  segRemaining: 0,     // seconds left in current segment (derived from Date.now)
+  totalElapsed: 0,     // seconds since start (derived from Date.now)
+  running: false,
+  paused: false,
+  tickHandle: null,
+  wakeLock: null,
+  voiceMuted: false,
+  // Anchor timestamps (drift-resistant when tab backgrounded)
+  segStartMs: 0,       // Date.now() when current segment started
+  segEndMs: 0,         // Date.now() at which current segment ends
+  pausedAtMs: 0,       // Date.now() when paused (to shift anchors on resume)
+  totalStartMs: 0,     // Date.now() at workout start (offset by total pause duration)
+  lastAnnouncedSec: -1, // De-dup countdown announcements
+};
+
+// Pre-compute total duration
+state.totalDuration = state.routine.reduce((s, x) => s + x.durationSec, 0);
+
+// ── DOM ─────────────────────────────────────────────────────────────────
+const els = {
+  phaseCard: document.getElementById("phase-card"),
+  phaseLabel: document.getElementById("phase-label"),
+  phaseAction: document.getElementById("phase-action"),
+  countdown: document.getElementById("countdown"),
+  progressFill: document.getElementById("progress-fill"),
+  nextPhase: document.getElementById("next-phase"),
+  intervalCounter: document.getElementById("interval-counter"),
+  statElapsed: document.getElementById("stat-elapsed"),
+  statRemaining: document.getElementById("stat-remaining"),
+  btnPrimary: document.getElementById("btn-primary"),
+  btnSecondary: document.getElementById("btn-secondary"),
+};
+
+// ── Format helpers ──────────────────────────────────────────────────────
+function fmtTime(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+// ── Pre-recorded audio cues (Piper TTS MP3, lock-screen-compatible) ─────
+// speechSynthesis.speak() is silently blocked when Android Chrome screen locks.
+// Using <audio> + MediaSession survives screen-lock because Chrome treats
+// active media playback as foreground-class.
+const CUE = {
+  start:            "audio/01-start.mp3",
+  prerun:           (n) => `audio/02-prerun-${n}.mp3`,   // n = 1..8 (interval-specific + coaching)
+  tenSecRun:        "audio/03-10sec-run.mp3",
+  run:              "audio/04-run.mp3",
+  halfwayRun:       "audio/05-halfway-run.mp3",
+  tenSecWalk:       "audio/06-10sec-walk.mp3",
+  walk:             "audio/07-walk.mp3",
+  halfwayIntervals: "audio/08-halfway-intervals.mp3",
+  lastInterval:     "audio/09-last-interval.mp3",
+  cooldown:         "audio/10-cooldown.mp3",
+  done:             "audio/11-done.mp3",
+  paused:           "audio/12-paused.mp3",
+  resumed:          "audio/13-resumed.mp3",
+};
+
+// Single shared audio element — replays new cues by reassigning src.
+// Preload="auto" so service worker can warm the cache.
+const audioEl = new Audio();
+audioEl.preload = "auto";
+audioEl.volume = 1.0;
+
+// Media Session — tells Chrome "this is active media," helps it stay alive
+// through screen-lock and shows controls on the lock screen.
+function setMediaSession(action, segLabel) {
+  if (!("mediaSession" in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: action || "Couch to 5K",
+      artist: segLabel || "Run timer",
+      album: "C25K Week 1",
+      artwork: [
+        { src: "icon-192.png", sizes: "192x192", type: "image/png" },
+        { src: "icon-512.png", sizes: "512x512", type: "image/png" },
+      ],
+    });
+    navigator.mediaSession.setActionHandler("play",  () => { if (state.paused) resume(); });
+    navigator.mediaSession.setActionHandler("pause", () => { if (state.running && !state.paused) pause(); });
+    navigator.mediaSession.playbackState = state.paused ? "paused" : "playing";
+  } catch (e) { /* silent */ }
+}
+
+function playCue(src) {
+  if (state.voiceMuted || !src) return;
+  try {
+    audioEl.pause();
+    audioEl.currentTime = 0;
+    audioEl.src = src;
+    // play() returns a promise — silent-catch unsupported / blocked
+    const p = audioEl.play();
+    if (p && typeof p.catch === "function") p.catch(() => {});
+  } catch (e) { /* silent */ }
+}
+
+// ── Vibration ───────────────────────────────────────────────────────────
+function buzz(pattern) {
+  if (navigator.vibrate) {
+    try { navigator.vibrate(pattern); } catch (e) {}
+  }
+}
+
+// ── Wake lock (keep screen on while running) ────────────────────────────
+async function acquireWakeLock() {
+  if ("wakeLock" in navigator) {
+    try {
+      state.wakeLock = await navigator.wakeLock.request("screen");
+      state.wakeLock.addEventListener("release", () => { state.wakeLock = null; });
+    } catch (e) { /* user denied or unsupported */ }
+  }
+}
+function releaseWakeLock() {
+  if (state.wakeLock) { try { state.wakeLock.release(); } catch (e) {} state.wakeLock = null; }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && state.running && !state.wakeLock) {
+    acquireWakeLock();
+  }
+});
+
+// ── Core engine ─────────────────────────────────────────────────────────
+function currentSeg() { return state.routine[state.segIndex] || null; }
+function nextSeg() { return state.routine[state.segIndex + 1] || null; }
+
+function announcePhaseStart() {
+  const s = currentSeg();
+  if (!s) return;
+  setMediaSession(s.label, s.sublabel);
+  if (s.kind === "warmup")   { playCue(CUE.start);                buzz([100, 50, 100]); }
+  if (s.kind === "run") {
+    // Interval 8 also gets the "last interval" pump-up cue first, before "run"
+    if (s.interval === 8)    { playCue(CUE.lastInterval);         buzz([400, 100, 400, 100, 400]); }
+    else                     { playCue(CUE.run);                  buzz([400, 100, 400, 100, 400]); }
+  }
+  if (s.kind === "walk") {
+    // Walk 4 = midpoint of the interval block — play halfway pep
+    if (s.interval === 4)    { playCue(CUE.halfwayIntervals);     buzz([200, 100, 200]); }
+    else                     { playCue(CUE.walk);                 buzz([200, 100, 200]); }
+  }
+  if (s.kind === "cooldown") { playCue(CUE.cooldown);             buzz([100, 100, 100, 100, 100]); }
+}
+
+function announceCountdown(secLeft) {
+  // Pre-segment cues fire toward end of CURRENT segment, ahead of next segment kicking in.
+  const s = currentSeg();    if (!s) return;
+  const n = nextSeg();
+  const nextIsRun  = n && n.kind === "run";
+  const nextIsWalk = n && n.kind === "walk";
+
+  // 30 sec before next RUN: interval-numbered pre-run cue with coaching tip
+  if (secLeft === 30 && nextIsRun && n.interval >= 1 && n.interval <= 8) {
+    playCue(CUE.prerun(n.interval));
+    return;
+  }
+  // 10 sec before next RUN: generic "10 seconds, get ready to run"
+  if (secLeft === 10 && nextIsRun)  { playCue(CUE.tenSecRun);  return; }
+  // 10 sec before next WALK: "10 seconds, ease back into a walk"
+  if (secLeft === 10 && nextIsWalk) { playCue(CUE.tenSecWalk); return; }
+  // Halfway through the run segment (60s runs → fire at 30s remaining)
+  if (s.kind === "run" && secLeft === 30) { playCue(CUE.halfwayRun); return; }
+}
+
+function advanceSegment() {
+  state.segIndex += 1;
+  const s = currentSeg();
+  if (!s) {
+    finish();
+    return;
+  }
+  // Anchor in wall-clock time so backgrounded tabs stay accurate
+  state.segStartMs = Date.now();
+  state.segEndMs = state.segStartMs + s.durationSec * 1000;
+  state.segRemaining = s.durationSec;
+  state.lastAnnouncedSec = -1;
+  announcePhaseStart();
+  render();
+}
+
+function tick() {
+  if (!state.running || state.paused) return;
+  const now = Date.now();
+  const remainingMs = state.segEndMs - now;
+  state.segRemaining = Math.max(0, Math.ceil(remainingMs / 1000));
+  state.totalElapsed = Math.floor((now - state.totalStartMs) / 1000);
+  if (remainingMs > 0) {
+    // Announce only on second-boundary crossings (de-dup if tick fires multiple times same sec)
+    if (state.segRemaining !== state.lastAnnouncedSec) {
+      state.lastAnnouncedSec = state.segRemaining;
+      announceCountdown(state.segRemaining);
+    }
+    render();
+  } else {
+    advanceSegment();
+  }
+}
+
+function start() {
+  if (state.running) return;
+  state.running = true;
+  state.paused = false;
+  state.segIndex = -1;
+  state.totalElapsed = 0;
+  state.totalStartMs = Date.now();
+  // Unlock audio inside user gesture — Android Chrome blocks audio.play()
+  // unless first triggered from a user action. The first cue fires from
+  // advanceSegment() below, which IS still inside this synchronous click chain.
+  acquireWakeLock();
+  els.btnPrimary.textContent = "Pause";
+  els.btnSecondary.disabled = false;
+  advanceSegment();
+  if (state.tickHandle) clearInterval(state.tickHandle);
+  state.tickHandle = setInterval(tick, 250); // 250ms = snappy UI without burning battery
+}
+
+function pause() {
+  if (!state.running) return;
+  state.paused = true;
+  state.pausedAtMs = Date.now();
+  els.btnPrimary.textContent = "Resume";
+  if ("mediaSession" in navigator) {
+    try { navigator.mediaSession.playbackState = "paused"; } catch (e) {}
+  }
+  playCue(CUE.paused);
+}
+
+function resume() {
+  if (!state.running) return;
+  // Shift anchors forward by paused duration so segment math stays correct
+  const pauseDurMs = Date.now() - state.pausedAtMs;
+  state.segEndMs += pauseDurMs;
+  state.totalStartMs += pauseDurMs;
+  state.paused = false;
+  els.btnPrimary.textContent = "Pause";
+  if ("mediaSession" in navigator) {
+    try { navigator.mediaSession.playbackState = "playing"; } catch (e) {}
+  }
+  playCue(CUE.resumed);
+}
+
+function skipSegment() {
+  if (!state.running) return;
+  // Fast-forward by zeroing remaining time then advancing
+  state.segEndMs = Date.now();
+  advanceSegment();
+}
+
+function stop() {
+  state.running = false;
+  state.paused = false;
+  if (state.tickHandle) { clearInterval(state.tickHandle); state.tickHandle = null; }
+  releaseWakeLock();
+  try { audioEl.pause(); } catch (e) {}
+  if ("mediaSession" in navigator) {
+    try { navigator.mediaSession.playbackState = "none"; } catch (e) {}
+  }
+}
+
+function finish() {
+  stop();
+  state.segIndex = state.routine.length;
+  els.btnPrimary.textContent = "Restart";
+  els.btnSecondary.disabled = true;
+  els.phaseCard.className = "phase-card completed-card";
+  els.phaseLabel.textContent = "Finished";
+  els.phaseAction.textContent = "DONE 🎉";
+  els.phaseAction.className = "phase-action";
+  els.phaseAction.style.color = "var(--accent-run)";
+  els.countdown.textContent = "0:00";
+  els.progressFill.style.width = "100%";
+  els.nextPhase.innerHTML = `<strong>Total ${fmtTime(state.totalDuration)} complete.</strong>`;
+  els.intervalCounter.textContent = "";
+  buzz([200, 100, 200, 100, 600]);
+  playCue(CUE.done);
+}
+
+function reset() {
+  stop();
+  state.segIndex = -1;
+  state.segRemaining = 0;
+  state.totalElapsed = 0;
+  els.btnPrimary.textContent = "Start";
+  els.btnSecondary.disabled = true;
+  els.phaseCard.className = "phase-card idle";
+  els.phaseLabel.textContent = "Ready";
+  els.phaseAction.textContent = "PRESS START";
+  els.phaseAction.className = "phase-action";
+  els.phaseAction.style.color = "";
+  els.countdown.textContent = fmtTime(state.totalDuration);
+  els.progressFill.style.width = "0%";
+  els.progressFill.style.background = "var(--muted)";
+  els.nextPhase.textContent = `Total: ~${Math.round(state.totalDuration/60)} min · 8 intervals`;
+  els.intervalCounter.textContent = "";
+  els.statElapsed.textContent = "0:00";
+  els.statRemaining.textContent = fmtTime(state.totalDuration);
+}
+
+// ── Render ──────────────────────────────────────────────────────────────
+function render() {
+  const s = currentSeg();
+  const n = nextSeg();
+  if (!s) return;
+
+  els.phaseCard.className = `phase-card ${s.kind}`;
+  els.phaseLabel.textContent = s.sublabel;
+  els.phaseAction.textContent = s.label;
+  els.phaseAction.className = `phase-action ${s.kind}`;
+  els.phaseAction.style.color = "";
+  els.countdown.textContent = fmtTime(state.segRemaining);
+
+  const segPct = ((s.durationSec - state.segRemaining) / s.durationSec) * 100;
+  els.progressFill.style.width = `${segPct}%`;
+  if (s.kind === "run") els.progressFill.style.background = "var(--accent-run)";
+  else if (s.kind === "walk") els.progressFill.style.background = "var(--accent-walk)";
+  else if (s.kind === "warmup") els.progressFill.style.background = "var(--accent-warm)";
+  else if (s.kind === "cooldown") els.progressFill.style.background = "var(--accent-cool)";
+
+  els.statElapsed.textContent = fmtTime(state.totalElapsed);
+  els.statRemaining.textContent = fmtTime(Math.max(0, state.totalDuration - state.totalElapsed));
+
+  if (n) {
+    const i = n.interval ? ` ${n.interval}` : "";
+    els.nextPhase.innerHTML = `Next: <strong>${n.label}${i}</strong> · ${fmtTime(n.durationSec)}`;
+  } else {
+    els.nextPhase.innerHTML = `<strong>Last segment.</strong>`;
+  }
+  if (s.interval) {
+    els.intervalCounter.textContent = `Interval ${s.interval} of 8`;
+  } else {
+    els.intervalCounter.textContent = "";
+  }
+}
+
+// ── Buttons ─────────────────────────────────────────────────────────────
+els.btnPrimary.addEventListener("click", () => {
+  if (!state.running) {
+    if (state.segIndex >= state.routine.length) reset();
+    start();
+  } else if (state.paused) {
+    resume();
+  } else {
+    pause();
+  }
+});
+els.btnSecondary.addEventListener("click", () => {
+  if (state.running && state.segIndex >= 0) skipSegment();
+});
+
+// ── First paint ─────────────────────────────────────────────────────────
+reset();
+
+// ── Service worker (for PWA offline) ────────────────────────────────────
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => { /* silent */ });
+}
+</script>
+</body>
+</html>
