@@ -1,5 +1,5 @@
 // c25k-pwa service worker — cache-first, offline-after-first-load.
-const CACHE = "c25k-v3";
+const CACHE = "c25k-v1.1";
 const ASSETS = [
   "./",
   "./index.html",

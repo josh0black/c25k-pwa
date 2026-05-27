@@ -1,6 +1,7 @@
 {
   "name": "Couch to 5K — Run Timer",
   "short_name": "C25K",
+  "version": "1.1",
   "description": "Couch-to-5K interval timer with voice prompts. 5 min warmup walk → 8 × (1 min run / 2 min walk) → 5 min cooldown.",
   "start_url": ".",
   "scope": "./",

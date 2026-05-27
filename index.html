@@ -23,7 +23,8 @@
   html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100dvh; }
   body { display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   header { padding: 16px 20px 8px; }
-  header h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; }
+  header h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
+  header h1 .version { font-size: 12px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
   header p { font-size: 14px; margin: 0; color: var(--muted); }
   main { flex: 1; display: flex; flex-direction: column; padding: 20px; gap: 20px; }
   .phase-card {
@@ -110,7 +111,7 @@
 </head>
 <body>
   <header>
-    <h1>Couch to 5K</h1>
+    <h1>Couch to 5K <span class="version">v1.1</span></h1>
     <p id="routine-name">5 min walk → 8 × (1 min run / 2 min walk) → 5 min cool</p>
   </header>
 
